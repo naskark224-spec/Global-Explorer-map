@@ -1,0 +1,86 @@
+{
+  "entities": {
+    "poi": {
+      "title": "Point of Interest",
+      "description": "User submitted locations with details and category",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "enum": ["Historical Sites", "Geological Formations", "Landmarks", "Restaurants", "Natural Wonders", "Weather"] },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 1024 },
+        "videoUrl": { "type": "string", "maxLength": 1024 },
+        "audioUrl": { "type": "string", "maxLength": 1024 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "submittedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["name", "description", "category", "lat", "lng", "imageUrl", "status", "submittedBy", "createdAt", "updatedAt"]
+    },
+    "admin": {
+      "title": "Admin",
+      "description": "Admin users allowed to moderate POIs",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" }
+      },
+      "required": ["email"]
+    },
+    "review": {
+      "title": "Review",
+      "description": "User reviews for a POI",
+      "type": "object",
+      "properties": {
+        "poiId": { "type": "string", "maxLength": 128 },
+        "rating": { "type": "number", "minimum": 1, "maximum": 5 },
+        "comment": { "type": "string", "maxLength": 1000 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 100 },
+        "userPhoto": { "type": "string", "maxLength": 1024 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["poiId", "rating", "comment", "userId", "userName", "userPhoto", "createdAt", "updatedAt"]
+    },
+    "poi_edit": {
+      "title": "Point of Interest Edit",
+      "description": "User suggested edits for an existing POI",
+      "type": "object",
+      "properties": {
+        "poiId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string" },
+        "imageUrl": { "type": "string", "maxLength": 1024 },
+        "videoUrl": { "type": "string", "maxLength": 1024 },
+        "audioUrl": { "type": "string", "maxLength": 1024 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "submittedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["poiId", "status", "submittedBy", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/pois/{poiId}": {
+      "schema": "poi",
+      "description": "Store all points of interest"
+    },
+    "/poi_edits/{editId}": {
+      "schema": "poi_edit",
+      "description": "Store all suggested edits for POIs"
+    },
+    "/pois/{poiId}/reviews/{reviewId}": {
+      "schema": "review",
+      "description": "Store reviews for a point of interest"
+    },
+    "/admins/{uid}": {
+      "schema": "admin",
+      "description": "Admin roles"
+    }
+  }
+}

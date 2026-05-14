@@ -1,0 +1,8 @@
+{
+  "name": "Global Explorer Maps:Terra Mind Explorer AI",
+  "description": "An interactive, AI-powered global map and geographic exploration platform.",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": []
+}

@@ -1,0 +1,149 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() { return request.auth != null; }
+    function emailVerified() { return request.auth.token.email_verified == true; }
+    function isAdmin() { return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    function isPoi(data) {
+      // tags and rating are optional in types, but the form always includes them.
+      // We will allow size to be 12, 13, or 14 to accommodate them, or just use hasAll for the required.
+      // Let's enforce them explicitly for security.
+      return data.keys().hasAll(['name', 'description', 'category', 'lat', 'lng', 'imageUrl', 'videoUrl', 'audioUrl', 'status', 'submittedBy', 'createdAt', 'updatedAt', 'rating', 'tags'])
+        && data.keys().size() == 14
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 1000
+        && data.category is string && data.category in ['Historical Sites', 'Geological Formations', 'Landmarks', 'Restaurants', 'Natural Wonders', 'Weather']
+        && data.lat is number
+        && data.lng is number
+        && data.imageUrl is string && data.imageUrl.size() <= 1024
+        && data.videoUrl is string && data.videoUrl.size() <= 1024
+        && data.audioUrl is string && data.audioUrl.size() <= 1024
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.tags is list && data.tags.size() <= 10
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.submittedBy is string && data.submittedBy == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+    
+    function isPoiUpdate(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 1000
+        && data.category is string && data.category in ['Historical Sites', 'Geological Formations', 'Landmarks', 'Restaurants', 'Natural Wonders', 'Weather']
+        && data.lat is number
+        && data.lng is number
+        && data.imageUrl is string && data.imageUrl.size() <= 1024
+        && data.videoUrl is string && data.videoUrl.size() <= 1024
+        && data.audioUrl is string && data.audioUrl.size() <= 1024
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.tags is list && data.tags.size() <= 10
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.submittedBy is string
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isReview(data, poiId) {
+      return data.keys().hasAll(['poiId', 'rating', 'comment', 'userId', 'userName', 'userPhoto', 'createdAt', 'updatedAt'])
+        && data.keys().size() == 8
+        && data.poiId is string && data.poiId == poiId
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() <= 1000
+        && data.userId is string && data.userId == request.auth.uid
+        && data.userName is string && data.userName.size() <= 100
+        && data.userPhoto is string && data.userPhoto.size() <= 1024
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isReviewUpdate(data, poiId) {
+      return data.poiId is string && data.poiId == poiId
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() <= 1000
+        && data.userId is string && data.userId == request.auth.uid
+        && data.userName is string && data.userName.size() <= 100
+        && data.userPhoto is string && data.userPhoto.size() <= 1024
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    function isPoiEdit(data) {
+      return data.keys().hasAll(['poiId', 'name', 'description', 'category', 'imageUrl', 'status', 'submittedBy', 'createdAt', 'updatedAt', 'rating', 'tags'])
+        && data.keys().size() == 11
+        && data.poiId is string && data.poiId.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 1000
+        && data.category is string && data.category in ['Historical Sites', 'Geological Formations', 'Landmarks', 'Restaurants', 'Natural Wonders', 'Weather']
+        && data.imageUrl is string && data.imageUrl.size() <= 1024
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.tags is list && data.tags.size() <= 10
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.submittedBy is string && data.submittedBy == request.auth.uid
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isPoiEditUpdate(data) {
+      return data.poiId is string && data.poiId.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 1000
+        && data.category is string && data.category in ['Historical Sites', 'Geological Formations', 'Landmarks', 'Restaurants', 'Natural Wonders', 'Weather']
+        && data.imageUrl is string && data.imageUrl.size() <= 1024
+        && data.rating is number && data.rating >= 1 && data.rating <= 5
+        && data.tags is list && data.tags.size() <= 10
+        && data.status is string && data.status in ['pending', 'approved', 'rejected']
+        && data.submittedBy is string
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time;
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isSignedIn() && request.auth.uid == uid;
+      // Only manual db creation for admins
+    }
+
+    match /pois/{poiId} {
+      allow get: if isValidId(poiId) && (existing().status == 'approved' || (isSignedIn() && existing().submittedBy == request.auth.uid) || isAdmin());
+      allow list: if existing().status == 'approved' || (isSignedIn() && existing().submittedBy == request.auth.uid) || isAdmin();
+      allow create: if isSignedIn() && emailVerified() && isValidId(poiId) && isPoi(incoming());
+      allow update: if isSignedIn() && emailVerified() && isValidId(poiId) && isPoiUpdate(incoming()) && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'name', 'category', 'description', 'lat', 'lng', 'imageUrl', 'videoUrl', 'audioUrl', 'rating', 'tags']) && incoming().submittedBy == existing().submittedBy && incoming().createdAt == existing().createdAt) ||
+        (existing().submittedBy == request.auth.uid && existing().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'lat', 'lng', 'imageUrl', 'videoUrl', 'audioUrl', 'status', 'updatedAt', 'rating', 'tags']) && incoming().status == 'pending' && incoming().submittedBy == existing().submittedBy && incoming().createdAt == existing().createdAt)
+      );
+      
+      match /reviews/{reviewId} {
+        allow read: if isValidId(poiId) && isValidId(reviewId) && exists(/databases/$(database)/documents/pois/$(poiId));
+        allow list: if isValidId(poiId) && exists(/databases/$(database)/documents/pois/$(poiId)) && existing().poiId == poiId; // Note list filters
+        allow create: if isSignedIn() && emailVerified() && isValidId(poiId) && isValidId(reviewId) 
+          && exists(/databases/$(database)/documents/pois/$(poiId))
+          && get(/databases/$(database)/documents/pois/$(poiId)).data.status == 'approved'
+          && isReview(incoming(), poiId);
+        allow update: if isSignedIn() && emailVerified() && isValidId(poiId) && isValidId(reviewId)
+          && existing().userId == request.auth.uid
+          && isReviewUpdate(incoming(), poiId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'updatedAt'])
+          && incoming().createdAt == existing().createdAt
+          && incoming().poiId == existing().poiId
+          && incoming().userId == existing().userId;
+        allow delete: if isSignedIn() && isValidId(poiId) && isValidId(reviewId) && (existing().userId == request.auth.uid || isAdmin());
+      }
+    }
+    match /poi_edits/{editId} {
+      allow get: if isValidId(editId) && (existing().status == 'approved' || (isSignedIn() && existing().submittedBy == request.auth.uid) || isAdmin());
+      allow list: if existing().status == 'approved' || (isSignedIn() && existing().submittedBy == request.auth.uid) || isAdmin();
+      allow create: if isSignedIn() && emailVerified() && isValidId(editId) && exists(/databases/$(database)/documents/pois/$(incoming().poiId)) && isPoiEdit(incoming());
+      allow update: if isSignedIn() && emailVerified() && isValidId(editId) && isPoiEditUpdate(incoming()) && (
+        (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && incoming().submittedBy == existing().submittedBy && incoming().createdAt == existing().createdAt && incoming().poiId == existing().poiId) ||
+        (existing().submittedBy == request.auth.uid && existing().status == 'pending' && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'category', 'imageUrl', 'status', 'updatedAt', 'rating', 'tags']) && incoming().status == 'pending' && incoming().submittedBy == existing().submittedBy && incoming().createdAt == existing().createdAt && incoming().poiId == existing().poiId)
+      );
+    }
+  }
+}
